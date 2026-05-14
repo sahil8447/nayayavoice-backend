@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NyayaVoice Voice Test</title>
+</head>
+<body>
+<h2>NyayaVoice Voice Test</h2>
+
+<button onclick="startListening()">🎙 Start Speaking</button>
+<button onclick="stopSpeaking()">🔇 Stop AI Voice</button>
+
+<h3>Your Argument:</h3>
+<p id="userText">Not spoken yet</p>
+
+<h3>AI Lawyer Response:</h3>
+<p id="aiText">No response yet</p>
+
+<script>
+    let sessionId = null;
+    let selectedSide = "defence";
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert("Speech recognition not supported. Use Google Chrome.");
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    function startListening() {
+      document.getElementById("userText").innerText = "Listening...";
+      recognition.start();
+    }
+
+    recognition.onresult = async function(event) {
+      const spokenText = event.results[0][0].transcript;
+
+      document.getElementById("userText").innerText = spokenText;
+
+      await sendToDebate(spokenText);
+    };
+
+    recognition.onerror = function(event) {
+      document.getElementById("userText").innerText =
+        "Voice error: " + event.error;
+    };
+
+    async function sendToDebate(argumentText) {
+      document.getElementById("aiText").innerText = "AI is thinking...";
+
+      const response = await fetch("/debate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          sessionId: sessionId,
+          side: selectedSide,
+          opponentArgument: argumentText
+        })
+      });
+
+      const data = await response.json();
+
+      sessionId = data.sessionId;
+
+      document.getElementById("aiText").innerText = data.aiArgument;
+
+      speak(data.aiArgument);
+    }
+
+    function speak(text) {
+      speechSynthesis.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-IN";
+      utterance.rate = 0.9;
+      utterance.pitch = 1;
+
+      speechSynthesis.speak(utterance);
+    }
+
+    function stopSpeaking() {
+      speechSynthesis.cancel();
+    }
+</script>
+</body>
+</html>
